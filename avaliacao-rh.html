@@ -35,19 +35,18 @@ textarea{width:100%;min-height:120px;font:12px/1.4 ui-monospace,monospace;border
 <header><div class="w"><h1>Respostas das avaliações</h1><p>Leva as respostas do link público para o Sistema RH.</p></div></header>
 <main>
   <section class="card"><h2>Como fazer</h2><ol>
-    <li>Digite a chave de sincronização e clique em <b>Buscar respostas</b>.</li>
-    <li>Clique em <b>Copiar para o sistema</b>.</li>
-    <li>No Sistema RH: <b>Avaliação → 🌐 Avaliação online → Colar respostas</b>, cole (Ctrl+V) e importe.</li>
-    <li>Volte aqui e clique em <b>Marcar como sincronizadas</b>.</li></ol>
-    <p class="meta">A chave fica em <b>Avaliação → 🌐 Avaliação online → Configurar</b>, no sistema. Esta página não guarda a chave.</p></section>
+    <li>Clique em <b>Copiar para o sistema</b> (na 1ª vez, digite a chave e marque <b>lembrar neste computador</b>).</li>
+    <li>No Sistema RH, na janela <b>Colar respostas</b>, aperte <b>Ctrl+V</b> e clique em <b>Importar</b>.</li></ol>
+    <p class="meta">A chave fica em <b>Avaliação → 🌐 Avaliação online → Configurar</b>, no sistema. Ao copiar, as respostas são marcadas como sincronizadas; se precisar trazer de novo, marque <b>incluir as já sincronizadas</b> (o sistema ignora as que já importou).</p></section>
   <section class="card">
     <form class="row" id="f" autocomplete="off"><label>Chave de sincronização<input type="password" id="chave" autocomplete="off" spellcheck="false"></label>
+      <label style="font-weight:400;display:flex;gap:6px;align-items:center;min-height:44px"><input type="checkbox" id="lembrar"> lembrar neste computador</label>
       <label style="font-weight:400;display:flex;gap:6px;align-items:center;min-height:44px"><input type="checkbox" id="todas"> incluir as já sincronizadas</label>
       <button class="btn pri" type="submit" id="buscar">Buscar respostas</button></form>
     <div class="msg" id="msg" role="status"></div></section>
   <section class="card" id="res" hidden>
     <div class="row" style="justify-content:space-between"><h2 id="res-t" style="margin:0"></h2>
-      <div class="row"><button class="btn pri" type="button" id="copiar">Copiar para o sistema</button><button class="btn" type="button" id="marcar" disabled>Marcar como sincronizadas</button></div></div>
+      <div class="row"><button class="btn pri" type="button" id="copiar">Copiar para o sistema</button><button class="btn" type="button" id="marcar" hidden>Já copiei: marcar como sincronizadas</button></div></div>
     <div class="msg" id="msg2" role="status"></div>
     <div class="scroll" style="margin-top:10px"><table><thead><tr><th>Respondida em</th><th>Colaborador</th><th>Tipo</th><th>Período / etapa</th><th>Avaliador</th><th>Nota</th><th>Situação</th></tr></thead><tbody id="tb"></tbody></table></div>
     <details style="margin-top:12px"><summary class="meta">Se o botão Copiar não funcionar, selecione e copie o texto abaixo</summary><textarea id="txt" readonly></textarea></details>
@@ -60,7 +59,8 @@ const SUPABASE_ANON_KEY='sb_publishable_3wnBALSMuP02Ki-XvFeRAA_-Hgh__rc';
 const $=id=>document.getElementById(id);
 const TIPOS={experiencia:'Experiência',gestor:'Gestor',autoavaliacao:'Autoavaliação','360':'360°'};
 const BR=d=>d?new Date(d).toLocaleString('pt-BR',{timeZone:'America/Recife',dateStyle:'short',timeStyle:'short'}):'';
-let dados=null,copiados=[];
+let dados=null,copiados=[];const LK='rh-aval-chave-sinc';
+const lembrada=()=>{try{return localStorage.getItem(LK)||''}catch(e){return''}};
 const msg=(el,t,ok)=>{el.textContent=t;el.className='msg '+(ok?'ok':'err')};
 async function rpc(nome,corpo){
   const r=await fetch(SUPABASE_URL.replace(/\/+$/,'')+'/rest/v1/rpc/'+nome,{method:'POST',headers:{'Content-Type':'application/json',apikey:SUPABASE_ANON_KEY,Authorization:'Bearer '+SUPABASE_ANON_KEY},body:JSON.stringify(corpo)});
@@ -71,21 +71,28 @@ function mostra(){const L=dados.avaliacoes||[];$('res').hidden=false;
   $('tb').replaceChildren(...(L.length?L.map(a=>{const tr=document.createElement('tr');tr.append(td(BR(a.criado_em)),td(a.colaborador_nome),td(TIPOS[a.tipo_avaliacao]||a.tipo_avaliacao),
       td([a.respostas?.etapa,a.periodo_referencia].filter(Boolean).join(' · ')),td(a.avaliador_nome),td(String(a.nota_final).replace('.',','),1),td(a.sincronizado_rh?'já sincronizada':'nova'));return tr})
     :[(()=>{const tr=document.createElement('tr'),c=td('Nada para levar ao sistema agora.');c.colSpan=7;tr.append(c);return tr})()]));
-  $('txt').value=JSON.stringify(dados);$('copiar').disabled=!L.length;$('marcar').disabled=true;copiados=[]}
+  $('txt').value=JSON.stringify(dados);$('copiar').disabled=!L.length;$('marcar').hidden=true;copiados=[]}
 $('f').addEventListener('submit',async e=>{e.preventDefault();const m=$('msg'),b=$('buscar');m.textContent='';
   if(/^__/.test(SUPABASE_URL))return msg(m,'Esta página ainda não foi configurada (URL do Supabase).');
   const k=$('chave').value.trim();if(k.length<32)return msg(m,'Digite a chave de sincronização completa.');
   b.disabled=true;try{const r=await rpc('rh_exportar_avaliacoes',{p_chave:k,p_incluir_sincronizadas:$('todas').checked});
-    if(!r?.ok)return msg(m,r?.erro==='chave_invalida'?'Chave de sincronização incorreta.':'Não foi possível buscar as respostas.');
+    if(!r?.ok){if(r?.erro==='chave_invalida')try{localStorage.removeItem(LK);$('lembrar').checked=false}catch(e){}return msg(m,r?.erro==='chave_invalida'?'Chave de sincronização incorreta.':'Não foi possível buscar as respostas.')}
+    try{if($('lembrar').checked)localStorage.setItem(LK,k);else localStorage.removeItem(LK)}catch(e){}
     dados=r;msg(m,'Respostas carregadas em '+BR(r.gerado_em)+'.',true);mostra()}
   catch(x){msg(m,'Falha ao falar com o Supabase: '+x.message)}finally{b.disabled=false}});
-$('copiar').addEventListener('click',async()=>{const m=$('msg2');try{await navigator.clipboard.writeText($('txt').value);copiados=(dados.avaliacoes||[]).map(a=>a.id);$('marcar').disabled=false;
-    msg(m,`${copiados.length} resposta(s) copiada(s). Cole no sistema; depois volte e marque como sincronizadas.`,true)}
-  catch(e){$('txt').closest('details').open=true;$('txt').select();copiados=(dados.avaliacoes||[]).map(a=>a.id);$('marcar').disabled=false;msg(m,'Copie o texto selecionado abaixo (Ctrl+C).')}});
-$('marcar').addEventListener('click',async()=>{const m=$('msg2'),b=$('marcar');if(!copiados.length)return;b.disabled=true;
-  try{const r=await rpc('rh_marcar_avaliacoes_sincronizadas',{p_chave:$('chave').value.trim(),p_ids:copiados});
-    if(!r?.ok){b.disabled=false;return msg(m,'Não foi possível marcar: '+(r?.erro||'erro'))}msg(m,`${r.marcadas} resposta(s) marcada(s) como sincronizada(s).`,true);copiados=[]}
-  catch(x){b.disabled=false;msg(m,'Falha ao falar com o Supabase: '+x.message)}});
+async function marcar(m){const ids=copiados.filter(Boolean);if(!ids.length)return;
+  try{const r=await rpc('rh_marcar_avaliacoes_sincronizadas',{p_chave:$('chave').value.trim(),p_ids:ids});if(!r?.ok)throw new Error(r?.erro||'erro');copiados=[];$('marcar').hidden=true;return r.marcadas}
+  catch(x){$('marcar').hidden=false;throw x}}
+$('copiar').addEventListener('click',async()=>{const m=$('msg2');copiados=(dados.avaliacoes||[]).filter(a=>!a.sincronizado_rh).map(a=>a.id);
+  try{await navigator.clipboard.writeText($('txt').value)}
+  catch(e){$('txt').closest('details').open=true;$('txt').select();$('marcar').hidden=!copiados.length;return msg(m,'Copie o texto selecionado abaixo (Ctrl+C), cole no sistema e depois clique em "Já copiei: marcar como sincronizadas".')}
+  const n=(dados.avaliacoes||[]).length;
+  try{await marcar(m);msg(m,`✓ ${n} resposta(s) copiada(s). Agora, no sistema, aperte Ctrl+V na janela "Colar respostas" e clique em Importar.`,true)}
+  catch(x){msg(m,`${n} resposta(s) copiada(s), mas não deu para marcar como sincronizadas (${x.message}). Cole no sistema normalmente; depois clique em "Já copiei: marcar como sincronizadas".`)}});
+$('marcar').addEventListener('click',async()=>{const m=$('msg2'),b=$('marcar');b.disabled=true;
+  try{const n=await marcar(m);msg(m,`${n} resposta(s) marcada(s) como sincronizada(s).`,true)}catch(x){msg(m,'Não foi possível marcar: '+x.message)}b.disabled=false});
+// chave lembrada: busca sozinha ao abrir
+{const k=lembrada();if(k){$('chave').value=k;$('lembrar').checked=true;if(!/^__/.test(SUPABASE_URL))$('f').requestSubmit()}}
 }
 </script>
 </body>
