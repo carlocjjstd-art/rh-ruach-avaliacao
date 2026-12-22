@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Respostas das avaliações (RH)</title>
+<!-- Exportação das respostas para o Sistema RH (ponte copiar/colar). Fonte: src/publico/avaliacao-rh.html.
+     Protegida pela chave de sincronização: o Supabase guarda só o hash SHA-256 dela. -->
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f1ea,#0d1b20);--card:light-dark(#fff,#13262d);--ink:light-dark(#10262e,#e8f0f2);--meta:light-dark(#55707a,#9db4bb);
+  --line:light-dark(#d9e2e5,#27414a);--pri:light-dark(#0b6e7a,#3fb6c4);--pri-ink:light-dark(#fff,#04252a);--err:light-dark(#b42318,#ff8a80);--ok:light-dark(#157347,#6fd59b)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{background:var(--pri);color:var(--pri-ink);padding:24px 16px}
+header .w,main{max-width:1000px;margin:0 auto}header h1{margin:0;font-size:clamp(24px,4vw,34px);line-height:1.1}header p{margin:6px 0 0;opacity:.9}
+main{padding:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:14px}
+.card h2{margin:0 0 8px;font-size:18px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+label{font-weight:600}label input[type=password]{display:block;width:min(420px,100%);margin-top:6px;font:inherit;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;background:transparent;color:inherit}
+.btn{font:inherit;font-weight:700;border:1.5px solid var(--pri);border-radius:10px;padding:10px 16px;min-height:44px;cursor:pointer;background:transparent;color:var(--pri)}
+.btn.pri{background:var(--pri);color:var(--pri-ink)}.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn:focus-visible,input:focus-visible{outline:3px solid var(--pri);outline-offset:2px}
+.msg{margin-top:10px;font-weight:600}.msg.err{color:var(--err)}.msg.ok{color:var(--ok)}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--meta);font-weight:600}td.n{text-align:right;font-variant-numeric:tabular-nums}
+.meta{color:var(--meta);font-size:14px}ol{margin:6px 0 0;padding-left:20px}
+textarea{width:100%;min-height:120px;font:12px/1.4 ui-monospace,monospace;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;padding:8px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header><div class="w"><h1>Respostas das avaliações</h1><p>Leva as respostas do link público para o Sistema RH.</p></div></header>
+<main>
+  <section class="card"><h2>Como fazer</h2><ol>
+    <li>Digite a chave de sincronização e clique em <b>Buscar respostas</b>.</li>
+    <li>Clique em <b>Copiar para o sistema</b>.</li>
+    <li>No Sistema RH: <b>Avaliação → 🌐 Avaliação online → Colar respostas</b>, cole (Ctrl+V) e importe.</li>
+    <li>Volte aqui e clique em <b>Marcar como sincronizadas</b>.</li></ol>
+    <p class="meta">A chave fica em <b>Avaliação → 🌐 Avaliação online → Configurar</b>, no sistema. Esta página não guarda a chave.</p></section>
+  <section class="card">
+    <form class="row" id="f" autocomplete="off"><label>Chave de sincronização<input type="password" id="chave" autocomplete="off" spellcheck="false"></label>
+      <label style="font-weight:400;display:flex;gap:6px;align-items:center;min-height:44px"><input type="checkbox" id="todas"> incluir as já sincronizadas</label>
+      <button class="btn pri" type="submit" id="buscar">Buscar respostas</button></form>
+    <div class="msg" id="msg" role="status"></div></section>
+  <section class="card" id="res" hidden>
+    <div class="row" style="justify-content:space-between"><h2 id="res-t" style="margin:0"></h2>
+      <div class="row"><button class="btn pri" type="button" id="copiar">Copiar para o sistema</button><button class="btn" type="button" id="marcar" disabled>Marcar como sincronizadas</button></div></div>
+    <div class="msg" id="msg2" role="status"></div>
+    <div class="scroll" style="margin-top:10px"><table><thead><tr><th>Respondida em</th><th>Colaborador</th><th>Tipo</th><th>Período / etapa</th><th>Avaliador</th><th>Nota</th><th>Situação</th></tr></thead><tbody id="tb"></tbody></table></div>
+    <details style="margin-top:12px"><summary class="meta">Se o botão Copiar não funcionar, selecione e copie o texto abaixo</summary><textarea id="txt" readonly></textarea></details>
+  </section>
+</main>
+<script>
+{
+const SUPABASE_URL='https://kagbfhvwbngpngpryfkq.supabase.co';
+const SUPABASE_ANON_KEY='sb_publishable_3wnBALSMuP02Ki-XvFeRAA_-Hgh__rc';
+const $=id=>document.getElementById(id);
+const TIPOS={experiencia:'Experiência',gestor:'Gestor',autoavaliacao:'Autoavaliação','360':'360°'};
+const BR=d=>d?new Date(d).toLocaleString('pt-BR',{timeZone:'America/Recife',dateStyle:'short',timeStyle:'short'}):'';
+let dados=null,copiados=[];
+const msg=(el,t,ok)=>{el.textContent=t;el.className='msg '+(ok?'ok':'err')};
+async function rpc(nome,corpo){
+  const r=await fetch(SUPABASE_URL.replace(/\/+$/,'')+'/rest/v1/rpc/'+nome,{method:'POST',headers:{'Content-Type':'application/json',apikey:SUPABASE_ANON_KEY,Authorization:'Bearer '+SUPABASE_ANON_KEY},body:JSON.stringify(corpo)});
+  const t=await r.text();let j=null;try{j=JSON.parse(t)}catch(e){}if(!r.ok)throw new Error((j&&j.message)||('HTTP '+r.status));return j}
+function td(t,n){const c=document.createElement('td');c.textContent=t==null?'':String(t);if(n)c.className='n';return c}
+function mostra(){const L=dados.avaliacoes||[];$('res').hidden=false;
+  $('res-t').textContent=L.length?`${L.length} resposta(s)`:'Nenhuma resposta nova';
+  $('tb').replaceChildren(...(L.length?L.map(a=>{const tr=document.createElement('tr');tr.append(td(BR(a.criado_em)),td(a.colaborador_nome),td(TIPOS[a.tipo_avaliacao]||a.tipo_avaliacao),
+      td([a.respostas?.etapa,a.periodo_referencia].filter(Boolean).join(' · ')),td(a.avaliador_nome),td(String(a.nota_final).replace('.',','),1),td(a.sincronizado_rh?'já sincronizada':'nova'));return tr})
+    :[(()=>{const tr=document.createElement('tr'),c=td('Nada para levar ao sistema agora.');c.colSpan=7;tr.append(c);return tr})()]));
+  $('txt').value=JSON.stringify(dados);$('copiar').disabled=!L.length;$('marcar').disabled=true;copiados=[]}
+$('f').addEventListener('submit',async e=>{e.preventDefault();const m=$('msg'),b=$('buscar');m.textContent='';
+  if(/^__/.test(SUPABASE_URL))return msg(m,'Esta página ainda não foi configurada (URL do Supabase).');
+  const k=$('chave').value.trim();if(k.length<32)return msg(m,'Digite a chave de sincronização completa.');
+  b.disabled=true;try{const r=await rpc('rh_exportar_avaliacoes',{p_chave:k,p_incluir_sincronizadas:$('todas').checked});
+    if(!r?.ok)return msg(m,r?.erro==='chave_invalida'?'Chave de sincronização incorreta.':'Não foi possível buscar as respostas.');
+    dados=r;msg(m,'Respostas carregadas em '+BR(r.gerado_em)+'.',true);mostra()}
+  catch(x){msg(m,'Falha ao falar com o Supabase: '+x.message)}finally{b.disabled=false}});
+$('copiar').addEventListener('click',async()=>{const m=$('msg2');try{await navigator.clipboard.writeText($('txt').value);copiados=(dados.avaliacoes||[]).map(a=>a.id);$('marcar').disabled=false;
+    msg(m,`${copiados.length} resposta(s) copiada(s). Cole no sistema; depois volte e marque como sincronizadas.`,true)}
+  catch(e){$('txt').closest('details').open=true;$('txt').select();copiados=(dados.avaliacoes||[]).map(a=>a.id);$('marcar').disabled=false;msg(m,'Copie o texto selecionado abaixo (Ctrl+C).')}});
+$('marcar').addEventListener('click',async()=>{const m=$('msg2'),b=$('marcar');if(!copiados.length)return;b.disabled=true;
+  try{const r=await rpc('rh_marcar_avaliacoes_sincronizadas',{p_chave:$('chave').value.trim(),p_ids:copiados});
+    if(!r?.ok){b.disabled=false;return msg(m,'Não foi possível marcar: '+(r?.erro||'erro'))}msg(m,`${r.marcadas} resposta(s) marcada(s) como sincronizada(s).`,true);copiados=[]}
+  catch(x){b.disabled=false;msg(m,'Falha ao falar com o Supabase: '+x.message)}});
+}
+</script>
+</body>
+</html>

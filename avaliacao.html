@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Avaliação de desempenho</title>
+<!-- Página pública do Sistema RH (Ruach / Dolphin & Acqua Marine). Fonte: src/publico/avaliacao.html;
+     o build.sh copia para dist/ preenchendo a URL e a chave anon do supabase/config_publico.json. -->
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f1ea,#0d1b20);--card:light-dark(#ffffff,#13262d);--ink:light-dark(#10262e,#e8f0f2);
+  --meta:light-dark(#55707a,#9db4bb);--line:light-dark(#d9e2e5,#27414a);--pri:light-dark(#0b6e7a,#3fb6c4);--pri-ink:light-dark(#fff,#04252a);
+  --sel:light-dark(#e2f3f5,#173c44);--err:light-dark(#b42318,#ff8a80);--ok:light-dark(#157347,#6fd59b)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{background:var(--pri);color:var(--pri-ink);padding:28px 16px 64px}
+header .w,main{max-width:760px;margin:0 auto}
+header h1{margin:0;font-size:clamp(26px,5vw,38px);line-height:1.1}
+header p{margin:6px 0 0;opacity:.9}
+main{padding:0 16px 48px;margin-top:-44px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;margin-bottom:16px;box-shadow:0 6px 24px -12px rgba(0,0,0,.25)}
+.card h2{margin:0 0 10px;font-size:19px}
+.quem{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px 18px}
+.quem div small{display:block;color:var(--meta);font-size:13px}.quem div b{font-size:16px}
+.q{border-top:1px solid var(--line);padding:14px 0}.q:first-of-type{border-top:0}
+.q .nm{font-weight:600}.q .nm small{display:block;font-weight:400;color:var(--meta);font-size:14px}
+.sc{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.sc label{flex:1 1 44px;max-width:72px}
+.sc input{position:absolute;opacity:0;pointer-events:none}
+.sc span{display:flex;align-items:center;justify-content:center;height:48px;border:1.5px solid var(--line);border-radius:12px;font-weight:700;font-size:18px;cursor:pointer;user-select:none}
+.sc input:checked+span{background:var(--pri);border-color:var(--pri);color:var(--pri-ink)}
+.sc input:focus-visible+span{outline:3px solid var(--pri);outline-offset:2px}
+.esc{color:var(--meta);font-size:14px;margin:0 0 4px}
+label.f{display:block;margin:12px 0 0;font-weight:600}
+label.f input,label.f textarea{display:block;width:100%;margin-top:6px;font:inherit;font-weight:400;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;background:transparent;color:inherit}
+label.f textarea{min-height:90px;resize:vertical}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0 16px}
+.rec label{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1.5px solid var(--line);border-radius:12px;margin-top:8px;cursor:pointer}
+.rec label:has(input:checked){border-color:var(--pri);background:var(--sel)}
+.rec input{margin-top:4px;width:18px;height:18px;accent-color:var(--pri)}
+.media{display:flex;align-items:baseline;gap:10px;font-size:15px;color:var(--meta)}
+.media b{font-size:34px;color:var(--ink)}
+.btn{font:inherit;font-weight:700;border:0;border-radius:12px;padding:14px 22px;min-height:48px;cursor:pointer;background:var(--pri);color:var(--pri-ink);width:100%}
+.btn:disabled{opacity:.55;cursor:wait}
+.btn:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--pri);outline-offset:2px}
+.msg{margin-top:12px;font-weight:600}.msg.err{color:var(--err)}
+.estado{text-align:center;padding:36px 20px}
+.estado .ic{width:64px;height:64px;border-radius:50%;margin:0 auto 14px;display:grid;place-items:center;font-size:30px;font-weight:800;background:var(--sel);color:var(--pri)}
+.estado.ok .ic{color:var(--ok)}.estado.err .ic{color:var(--err)}
+.estado h2{font-size:24px;margin:0 0 6px}.estado p{color:var(--meta);margin:0 auto;max-width:480px}
+.meta{color:var(--meta);font-size:14px}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:no-preference){.sc span,.rec label{transition:background .15s,border-color .15s}}
+</style>
+</head>
+<body>
+<header><div class="w"><h1 id="tit">Avaliação de desempenho</h1><p id="sub">Carregando o formulário…</p></div></header>
+<main>
+  <section class="card estado" id="st" aria-live="polite"><div class="ic">…</div><h2>Carregando</h2><p>Conferindo o link de avaliação.</p></section>
+
+  <form id="f" novalidate hidden>
+    <section class="card"><h2>Quem está sendo avaliado</h2><div class="quem" id="quem"></div><p class="meta" id="validade" style="margin:12px 0 0"></p></section>
+    <section class="card" id="c-aval"><h2>Avaliador</h2>
+      <div class="two"><label class="f">Seu nome *<input id="aval" maxlength="80" autocomplete="name"></label>
+      <label class="f">Seu cargo / setor<input id="cargo" maxlength="80"></label></div></section>
+    <section class="card"><h2>Critérios</h2><p class="esc">1 = muito abaixo · 3 = adequado · 5 = excelente</p><div id="crit"></div></section>
+    <section class="card" id="c-freq"><h2>Frequência no período</h2>
+      <div class="two"><label class="f">Faltas<input type="number" id="faltas" min="0" max="60" value="0" inputmode="numeric"></label>
+      <label class="f">Atrasos<input type="number" id="atrasos" min="0" max="60" value="0" inputmode="numeric"></label></div></section>
+    <section class="card"><h2>Comentários</h2>
+      <label class="f">Pontos fortes<textarea id="fortes" maxlength="600"></textarea></label>
+      <label class="f">Pontos a desenvolver<textarea id="desenv" maxlength="600"></textarea></label>
+      <div id="c-rec"><p class="f" style="font-weight:600;margin:16px 0 0">Recomendação *</p><div class="rec" role="radiogroup" aria-label="Recomendação">
+        <label><input type="radio" name="rec" value="Aprovado"><span><b>Aprovado</b> — seguir no cargo</span></label>
+        <label><input type="radio" name="rec" value="Aprovado com acompanhamento"><span><b>Aprovado com acompanhamento</b> — reavaliar</span></label>
+        <label><input type="radio" name="rec" value="Não aprovado"><span><b>Não aprovado</b> — recomenda desligamento antes do prazo</span></label></div></div>
+      <label class="f">Comentário final<textarea id="obs" maxlength="800"></textarea></label></section>
+    <section class="card">
+      <div class="media">Média <b id="media">–</b><span id="media-n"></span></div>
+      <div class="msg err" id="msg" role="alert"></div>
+      <button class="btn" type="submit" id="enviar" style="margin-top:14px">Enviar avaliação</button>
+      <p class="meta" style="margin:10px 0 0">Depois de enviada, a avaliação não pode ser alterada por este link.</p>
+    </section>
+  </form>
+</main>
+<script>
+{
+// ---- configuração (o build.sh preenche a partir de supabase/config_publico.json) -------------------
+const SUPABASE_URL='https://kagbfhvwbngpngpryfkq.supabase.co';
+const SUPABASE_ANON_KEY='sb_publishable_3wnBALSMuP02Ki-XvFeRAA_-Hgh__rc';
+
+const $=id=>document.getElementById(id);
+const TIPOS={experiencia:'Avaliação de experiência',gestor:'Avaliação do gestor',autoavaliacao:'Autoavaliação','360':'Avaliação 360°'};
+const ERROS={token_invalido:['Link inválido','Este link de avaliação não é válido. Confira se ele foi copiado inteiro ou peça um novo link ao RH.'],
+  expirado:['Link expirado','O prazo para responder esta avaliação terminou. Peça um novo link ao RH.'],
+  ja_respondido:['Avaliação já respondida','Esta avaliação já foi enviada. Obrigado! Se precisar corrigir algo, fale com o RH.'],
+  sem_token:['Link incompleto','O endereço não traz o código da avaliação. Abra o link exatamente como recebeu.'],
+  config:['Página não configurada','A página de avaliação ainda não foi configurada pelo RH.'],
+  rede:['Sem conexão','Não foi possível falar com o servidor. Confira a internet e tente de novo.']};
+const params=new URLSearchParams(location.search),token=(params.get('token')||new URLSearchParams(location.hash.slice(1)).get('token')||'').trim();
+let C=null,perg=[];
+const fmt=v=>v.toFixed(1).replace('.',',');
+const BR=d=>d?new Date(d).toLocaleString('pt-BR',{timeZone:'America/Recife',dateStyle:'short',timeStyle:'short'}):'';
+
+function estado(tipo,titulo,texto){const s=$('st');s.hidden=false;$('f').hidden=true;s.className='card estado '+tipo;s.replaceChildren();
+  const ic=document.createElement('div');ic.className='ic';ic.textContent=tipo==='ok'?'✓':tipo==='err'?'!':'…';
+  const h=document.createElement('h2');h.textContent=titulo;const p=document.createElement('p');p.textContent=texto;s.append(ic,h,p);
+  $('sub').textContent=titulo;window.scrollTo(0,0)}
+const erro=(k,extra)=>{const[a,b]=ERROS[k]||['Não foi possível abrir',String(k||'')];estado('err',a,b+(extra?' '+extra:''))};
+
+async function rpc(nome,corpo){
+  const r=await fetch(SUPABASE_URL.replace(/\/+$/,'')+'/rest/v1/rpc/'+nome,{method:'POST',headers:{'Content-Type':'application/json',apikey:SUPABASE_ANON_KEY,Authorization:'Bearer '+SUPABASE_ANON_KEY},body:JSON.stringify(corpo)});
+  const t=await r.text();let j=null;try{j=JSON.parse(t)}catch(e){}
+  if(!r.ok){const e=new Error((j&&(j.message||j.hint))||('HTTP '+r.status));e.rh=/rh_nao_configurado/.test(t)?'config':null;throw e}
+  return j}
+
+const notas=()=>Object.fromEntries(perg.map(q=>[q.chave,+(document.querySelector('input[name="cr-'+CSS.escape(q.chave)+'"]:checked')?.value||0)]));
+function media(){const v=Object.values(notas()).filter(Boolean);$('media').textContent=v.length?fmt(Math.round(v.reduce((a,b)=>a+b,0)/v.length*10)/10):'–';
+  $('media-n').textContent=v.length&&v.length<perg.length?`(${v.length} de ${perg.length} critérios)`:''}
+
+// rascunho só neste aparelho, apagado ao enviar
+const RK='rh-aval-rasc-'+token.slice(-24);
+function salvaRasc(){try{const d={n:notas(),r:document.querySelector('input[name="rec"]:checked')?.value||''};['aval','cargo','faltas','atrasos','fortes','desenv','obs'].forEach(k=>d[k]=$(k).value);localStorage.setItem(RK,JSON.stringify(d))}catch(e){}}
+function carregaRasc(){try{const d=JSON.parse(localStorage.getItem(RK)||'null');if(!d)return;['aval','cargo','faltas','atrasos','fortes','desenv','obs'].forEach(k=>{if(d[k]!=null&&d[k]!=='')$(k).value=d[k]});
+  for(const[k,v]of Object.entries(d.n||{}))if(v){const i=document.querySelector('input[name="cr-'+CSS.escape(k)+'"][value="'+v+'"]');if(i)i.checked=true}
+  if(d.r){const i=[...document.querySelectorAll('input[name="rec"]')].find(x=>x.value===d.r);if(i)i.checked=true}}catch(e){}}
+
+function monta(){
+  const t=C.tipo_avaliacao,auto=t==='autoavaliacao',comRec=t==='experiencia'||t==='gestor';
+  $('tit').textContent=TIPOS[t]||'Avaliação de desempenho';
+  $('sub').textContent=[C.etapa,C.periodo_referencia].filter(Boolean).join(' · ')||'Preencha com atenção; leva poucos minutos.';
+  const campos=[['Colaborador',C.colaborador_nome],['Cargo',C.cargo],['Setor',C.setor],['Empresa',C.empresa],['Tipo',TIPOS[t]],['Etapa',C.etapa],['Período',C.periodo_referencia]].filter(x=>x[1]);
+  $('quem').replaceChildren(...campos.map(([k,v])=>{const d=document.createElement('div'),s=document.createElement('small'),b=document.createElement('b');s.textContent=k;b.textContent=v;d.append(s,b);return d}));
+  $('validade').textContent=C.expira_em?'Responda até '+BR(C.expira_em)+'.':'';
+  $('c-aval').hidden=auto;$('c-freq').hidden=auto;$('c-rec').hidden=!comRec;
+  if(C.avaliador_nome)$('aval').value=C.avaliador_nome;
+  $('crit').replaceChildren(...perg.map(q=>{const w=document.createElement('div');w.className='q';const nm=document.createElement('div');nm.className='nm';nm.textContent=q.nome;
+    if(q.descricao){const s=document.createElement('small');s.textContent=q.descricao;nm.append(s)}
+    const sc=document.createElement('div');sc.className='sc';sc.setAttribute('role','radiogroup');sc.setAttribute('aria-label',q.nome);
+    for(let v=1;v<=5;v++){const l=document.createElement('label'),i=document.createElement('input'),s=document.createElement('span');i.type='radio';i.name='cr-'+q.chave;i.value=v;s.textContent=v;l.append(i,s);sc.append(l)}
+    w.append(nm,sc);return w}));
+  carregaRasc();media();$('st').hidden=true;$('f').hidden=false}
+
+$('f').addEventListener('input',()=>{media();salvaRasc()});
+$('f').addEventListener('submit',async e=>{
+  e.preventDefault();const m=$('msg');m.textContent='';
+  const t=C.tipo_avaliacao,auto=t==='autoavaliacao',comRec=t==='experiencia'||t==='gestor';
+  const aval=auto?C.colaborador_nome:$('aval').value.trim();
+  if(!auto&&aval.length<3){m.textContent='Informe o seu nome.';$('aval').focus();return}
+  const n=notas(),falt=perg.filter(q=>!n[q.chave]);
+  if(falt.length){m.textContent='Dê nota para todos os critérios. Faltando: '+falt.map(q=>q.nome).join(', ')+'.';return}
+  const rec=comRec?(document.querySelector('input[name="rec"]:checked')?.value||''):'';
+  if(comRec&&!rec){m.textContent='Escolha a recomendação.';return}
+  if(rec==='Não aprovado'&&!$('desenv').value.trim()&&!$('obs').value.trim()){m.textContent='Para "Não aprovado", descreva os motivos em "Pontos a desenvolver" ou no comentário.';return}
+  const vals=Object.values(n),nota=Math.round(vals.reduce((a,b)=>a+b,0)/vals.length*10)/10;
+  const resp={notas:n,faltas:auto?0:Math.max(0,Math.min(60,+$('faltas').value||0)),atrasos:auto?0:Math.max(0,Math.min(60,+$('atrasos').value||0)),
+    fortes:$('fortes').value.trim(),desenvolver:$('desenv').value.trim(),recomendacao:rec||null,avaliador_nome:aval,avaliador_cargo:auto?'':$('cargo').value.trim()};
+  const b=$('enviar');b.disabled=true;b.textContent='Enviando…';
+  try{const r=await rpc('rh_enviar_avaliacao_publica',{p_token:token,p_respostas:resp,p_nota_final:nota,p_observacoes:$('obs').value.trim()});
+    if(!r||!r.ok){if(r&&r.erro==='respostas_invalidas'){m.textContent='Confira o formulário: '+(r.detalhe||'dados incompletos')+'.';return}return erro(r?.erro||'token_invalido')}
+    try{localStorage.removeItem(RK)}catch(e){}
+    $('f').reset();estado('ok','Avaliação enviada','Obrigado! A avaliação de '+C.colaborador_nome+' foi registrada com média '+fmt(+r.nota_final)+'. Você já pode fechar esta página.')
+  }catch(x){m.textContent=x.rh==='config'?ERROS.config[1]:'Não foi possível enviar agora. Confira a internet e tente de novo; o que você preencheu continua aqui.'}
+  finally{b.disabled=false;b.textContent='Enviar avaliação'}});
+
+(async()=>{
+  if(!token)return erro('sem_token');
+  if(/^__/.test(SUPABASE_URL)||!/^https:\/\//.test(SUPABASE_URL)||/^__/.test(SUPABASE_ANON_KEY))return erro('config');
+  try{const r=await rpc('rh_obter_convite_avaliacao',{p_token:token});
+    if(!r||!r.ok)return erro(r?.erro||'token_invalido',r?.respondido_em?'Enviada em '+BR(r.respondido_em)+'.':'');
+    C=r.convite;perg=Array.isArray(C.perguntas)?C.perguntas.filter(q=>q&&q.chave&&q.nome):[];
+    if(!perg.length)return erro('config');monta()
+  }catch(x){erro(x.rh||'rede')}})();
+}
+</script>
+</body>
+</html>
